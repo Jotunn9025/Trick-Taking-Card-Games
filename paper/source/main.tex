@@ -120,9 +120,9 @@ Reinforcement Learning, Monte Carlo Tree Search, Neural Fictitious Self-Play, Im
 Reinforcement learning has come a long way in game playing, but partially observable environments (which have game players with private information) are inherently harder to solve. Card games are a prime example: each hand is private, there's long horizons between actions, and the optimal move depends on the other player's hidden state. Although deep RL has been successful for other trick-based card games, e.g., DouZero~\cite{zha2021douzero}, PerfectDou~\cite{you2020perfectdou}, these programs are either game-specific or require the oracle teaching of the current trick. Other trick-taking card games that include forced bidding is largely uncharted territory.
 
 
-Judgement (also called Oh\~Hell) is an example. After players have bid how many tricks they think they will win, players will proceed with an adversarial game of 13 tricks, playing cards back and forth between them. The unique Hook rule prevents the dealer from bidding just that many tricks to the total sum of tricks players believe they will win, creating a game where someone will always lose. Equally important, overbidding and underbidding carry the same penalty, forcing agents to learn not just how to win tricks but also when to deliberately lose them.
+Judgement (also called Oh~Hell) is an example. After players have bid how many tricks they think they will win, players will proceed with an adversarial game of 13 tricks, playing cards back and forth between them. The unique Hook rule prevents the dealer from bidding just that many tricks to the total sum of tricks players believe they will win, creating a game where someone will always lose. Equally important, overbidding and underbidding carry the same penalty, forcing agents to learn not just how to win tricks but also when to deliberately lose them.
 
-Judgement is difficult for standard RL due to 52 actions seperating the first action and terminal eeward~\cite{sutton2018reinforcement}. NFSP~\cite{silver2016deep} learns equilibrium strategies but only looks 1 step ahead, while MCTS~\cite{browne2012survey} looks ahead but doesnt rely on learned knowledge. 
+Judgement is difficult for standard RL due to 52 actions separating the first action and terminal reward~\cite{sutton2018reinforcement}. NFSP~\cite{silver2016deep} learns equilibrium-motivated self-play strategies but only looks 1 step ahead, while MCTS~\cite{browne2012survey} looks ahead but doesn't rely on learned knowledge. 
 
 To address both gaps without the training-time search overhead of prior hybrids such as MC-NFSP~\cite{zhang2021mcnfsp}, we propose \textbf{PANES} (Policy-guided Asymmetric Nash Equilibrium Search), which decouples dense-reward NFSP self-play from an inference-time asymmetric ISMCTS shell tailored to multiplayer trick-taking games. Our contributions are:
 
@@ -137,11 +137,11 @@ To address both gaps without the training-time search overhead of prior hybrids 
 %% II. RELATED WORK
 %% ============================================================
 \section{\large \textbf{Related Work}}
-There are two types of algorithms we can use to address sequential imperfect information decision-making: equilibrium-finding algorithms and online search. Fictitious play~\cite{brown1951iterative, robinson1951} and its deep counterpart, Neural Fictitious Self-Play (NFSP)~\cite{silver2016deep}, learn to approximate Nash equilibria in large games via an combination of a best-response DQN~\cite{mnih2015human} and a supervised average policy network. NFSP can avoid cycle exploitation, but the one-step TD backups used in NFSP makes the learned equilibria` unsuitable for long-horizon tasks. 
+There are two types of algorithms we can use to address sequential imperfect information decision-making: equilibrium-finding algorithms and online search. Fictitious play~\cite{brown1951iterative, robinson1951} and its deep counterpart, Neural Fictitious Self-Play (NFSP)~\cite{silver2016deep}, learn to approximate Nash equilibria in two-player zero-sum games via a combination of a best-response DQN~\cite{mnih2015human} and a supervised average policy network. NFSP can avoid cycle exploitation, but the one-step TD backups used in NFSP make the learned policies unsuitable for long-horizon tasks, and formal equilibrium guarantees do not carry over directly to four-player general-sum games with reward shaping. 
 
 Conversely, Information Set Monte Carlo Tree Search (ISMCTS)~\cite{browne2012survey, cowling2012ismcts} learns strong multi-step lookahead strategies for games by building search trees over determinized states of the game. It is limited, however, by building a new search tree for each decision, it suffers from strategy fusion~\cite{frank1998search} in high-uncertainty state spaces, and it does not learn to transfer strategic knowledge across games.
 
-To address this shortcoming, Zhang et al.~\cite{zhang2021mcnfsp} proposed MC-NFSP, which embeds MCTS inside the NFSP training loop to replace single-step Q-value estimates when generating best-response actions. While effective in two-player zero-sum poker, directly applying training-time MCTS to four-player trick-taking games like Judgement is hindered by three factors: (1) running tree search during self-play over a 52-action horizon is computationally prohibitive; (2) explicit multiplayer branching causes exponential tree growth across four seats; and (3) forced suit-following rules induce sequential void constraints that naive sampling violates. Although in-context opponent modeling~\cite{opponentmodeling2024} can aid adaptation, it adds substantial inference overhead. PANES differs fundamentally from MC-NFSP by \emph{decoupling} training from search: equilibrium policies are learned offline via dense-reward NFSP self-play, and ISMCTS is invoked only at inference time over an asymmetric single-agent tree using learned $\pi_{\text{avg}}$ opponent simulation, MRV void-respecting determinization, and contract-aware hybrid leaf evaluation.
+To address this shortcoming, Zhang et al.~\cite{zhang2021mcnfsp} proposed MC-NFSP, which embeds MCTS inside the NFSP training loop to replace single-step Q-value estimates when generating best-response actions. While effective in two-player zero-sum poker, directly applying training-time MCTS to four-player trick-taking games like Judgement is hindered by three factors: (1) running tree search during self-play over a 52-action horizon is computationally prohibitive; (2) explicit multiplayer branching causes exponential tree growth across four seats; and (3) forced suit-following rules induce sequential void constraints that naive sampling violates. Although in-context opponent modeling~\cite{opponentmodeling2024} can aid adaptation, it adds substantial inference overhead. PANES differs fundamentally from MC-NFSP by \emph{decoupling} training from search: average policies are learned offline via dense-reward NFSP self-play, and ISMCTS is invoked only at inference time over an asymmetric single-agent tree using learned $\pi_{\text{avg}}$ opponent simulation, MRV void-respecting determinization, and contract-aware hybrid leaf evaluation.
 
 Propagating reward signals over long trick sequences is another major challenge. Potential-based reward shaping~\cite{ng1999policy} guarantees policy invariance but it requires hand-crafted potential functions. Alternative methods like Prioritized Experience Replay (PER)~\cite{schaul2016prioritized} prioritize informative states but do not shorten the horizon. Algorithms such as DouZero~\cite{zha2021douzero} and PerfectDou~\cite{you2020perfectdou} use Monte Carlo returns or oracle-guided value networks to handle sparse signals, but they either suffer from high variance or require parallel training of privileged models. In contrast, our dense trick-level schedule guides bidding and play alignment dynamically without auxiliary networks. Finally, while platforms like RLCard~\cite{zha2021rlcard} and OpenSpiel~\cite{lanctot2019openspiel} standardize card game evaluation, neither supports the multi-stage bidding and play dynamics of Judgement, a gap our environment fills.
 
@@ -154,7 +154,7 @@ Building an RL environment for Judgement means turning the informal rules of a c
  
 \subsection{\textbf{Formal Problem Formulation}}
  
-We define Judgement as a four-player imperfect information extensive-form game, following the Markov game framework~\cite{Littman1994MarkovGA}. The decision problem faced by each player is modeled as a Partially Observable Markov Decision Process (POMDP) defined by the tuple $\langle \mathcal{S}, \mathcal{O}, \mathcal{A}, \mathcal{T}, \mathcal{R}, \gamma, \mathcal{P}_0 \rangle$. Here, $\mathcal{S}$ represents the set of all possible world states (deck distribution, private hands, bids, trick history); $\mathcal{O} \subset [0,1]^{454}$ is the local observation space of each player, masking private opponent hands; $\mathcal{A}$ is the $66$-dimensional action space with a legal-action mask; $\mathcal{T}$ represents transition dynamics; $\mathcal{R}$ is the reward function; $\gamma=0.995$ is the discount factor; and $\mathcal{P}_0$ is the initial uniform dealing distribution. The training objective is to find a joint policy profile $\boldsymbol{\pi}=(\pi_1,\dots,\pi_4)$ approaching a Nash equilibrium via Neural Fictitious Self-Play~\cite{silver2016deep}.
+We define Judgement as a four-player imperfect information extensive-form game, following the Markov game framework~\cite{Littman1994MarkovGA}. The decision problem faced by each player is modeled as a Partially Observable Markov Decision Process (POMDP) defined by the tuple $\langle \mathcal{S}, \mathcal{O}, \mathcal{A}, \mathcal{T}, \mathcal{R}, \gamma, \mathcal{P}_0 \rangle$. Here, $\mathcal{S}$ represents the set of all possible world states (deck distribution, private hands, bids, trick history); $\mathcal{O} \subset [0,1]^{454}$ is the local observation space of each player, masking private opponent hands; $\mathcal{A}$ is the $66$-dimensional action space with a legal-action mask; $\mathcal{T}$ represents transition dynamics; $\mathcal{R}$ is the reward function; $\gamma=0.995$ is the discount factor; and $\mathcal{P}_0$ is the initial uniform dealing distribution. The training objective is to learn a stabilized joint policy profile $\boldsymbol{\pi}=(\pi_1,\dots,\pi_4)$ motivated by Nash equilibrium approximation via Neural Fictitious Self-Play~\cite{silver2016deep}.
  
 \begin{table}[htbp]
 \centering
@@ -357,11 +357,11 @@ Seat 3 & $26.6\%$ & $15.6\%$ & $+11.0$ pp \\
 \end{tabular}
 \end{table*}
 
-As shown in Table~\ref{tab:arena} and Figure~\ref{fig:arena_overall}, the PANES agent achievs $22.7\%$ bid accuracy versus $13.5\%$ for Pure NFSP. This is a $+9.2$ pp ($\mathbf{68\%}$ relative) gain, placing it at $2.9\times$ the random baseline. The advantage is consistent across all seats (Figure~\ref{fig:arena_per_seat}), with the largest swing in Seat~1 ($+10.8$ pp).
+As shown in Table~\ref{tab:arena} and Figure~\ref{fig:arena_overall}, the PANES agent achieves $22.7\%$ bid accuracy versus $13.5\%$ for Pure NFSP. This is a $+9.2$ pp ($\mathbf{68\%}$ relative) gain, placing it at $2.9\times$ the random baseline. The advantage is consistent across all seats (Figure~\ref{fig:arena_per_seat}), with the largest swing in Seat~1 ($+10.8$ pp).
 
 \subsection{\textbf{Statistical Validation}}
 
-McNemar analysis (Figure~\ref{fig:mcnemar}) on the 2{,}000 paired deals shows 305 Hybrid-exclusive wins versus 120 Pure-exclusive wins ($\chi^2 = 79.66$, $p < 0.0001$). A 10{,}000-resample bootstrap (Figure~\ref{fig:bootstrap}) gives a $95\%$ CI of $[+7.3\%, +11.2\%]$ confirming the advantage is not caused by card-luck variance.
+McNemar analysis (Figure~\ref{fig:mcnemar}) on the 2{,}000 paired deals shows 305 Hybrid-exclusive wins versus 120 Pure-exclusive wins (continuity-corrected $\chi^2 = 79.66$, $p < 0.0001$). A 10{,}000-resample bootstrap (Figure~\ref{fig:bootstrap}) gives a $95\%$ CI of $[+7.3\%, +11.2\%]$ confirming the advantage is not caused by card-luck variance.
 
 
 \begin{figure}[!t]
@@ -381,7 +381,7 @@ McNemar analysis (Figure~\ref{fig:mcnemar}) on the 2{,}000 paired deals shows 30
 \begin{figure}[!t]
 \centering
 \includegraphics[width=0.85\linewidth]{mcnemar_contingency.png}
-\caption{McNemar contingency breakdown highlighting discordant game pairs. The $\chi^2$ value of $79.66$ ($p < 0.0001$) indicates a significant difference in capability.}
+\caption{McNemar contingency breakdown highlighting discordant game pairs. The continuity-corrected $\chi^2$ value of $79.66$ ($p < 0.0001$; uncorrected $\chi^2 = 80.53$ in the plot) indicates a significant difference in capability.}
 \label{fig:mcnemar}
 \end{figure}
 
@@ -396,7 +396,7 @@ Training metrics are logged every 500 episodes, averaged across all seats, and s
 
 \subsection{\textbf{Training Convergence}}
 
-Figure~\ref{fig:training_curves} shows three training phases: an \emph{exploration phase} (0--100K) near the $7.7\%$ random baseline; a \emph{rapid learning phase} (100K--250K) where payoff climbs from $-0.84$ to $-0.79$ and accuracy reaches $\sim\!10\%$; and a \emph{plateau phase} (250K--600K) converging to $12.1\%$ accuracy---a $57\%$ improvement over random, consistent with approximate Nash equilibrium.
+Figure~\ref{fig:training_curves} shows three training phases: an \emph{exploration phase} (0--100K) near the $7.7\%$ random baseline; a \emph{rapid learning phase} (100K--250K) where payoff climbs from $-0.84$ to $-0.79$ and accuracy reaches $\sim\!10\%$; and a \emph{plateau phase} (250K--600K) stabilizing around $12.1\%$ mean bid accuracy over the final 60K episodes (reaching $12.6\%$ at episode 600{,}000 in Table~\ref{tab:milestones})---a $57\%$ improvement over random, reflecting empirical policy stabilization in self-play rather than verified convergence to a Nash equilibrium.
 
 \begin{figure}[!t]
 \centering
@@ -459,7 +459,7 @@ $\Delta$             & $+4.0$ & $-43.9$ & $+39.8$ \\
 }
 \end{table}
 
-Agents learn aggressive trick-winning before learning to ``duck'' i.e.deliberately lose tricks once their bid is met. Despite the asymmetric dense reward schedule, over-bidding accounts for $\sim\!67\%$ of failures at convergence.
+Agents learn aggressive trick-winning before learning to ``duck'' (i.e., deliberately lose tricks once their bid is met). Despite the asymmetric dense reward schedule, over-bidding accounts for $\sim\!67\%$ of failures at convergence.
 
 \subsection{\textbf{Loss Dynamics}}
 
@@ -534,7 +534,9 @@ A few limitations of the current work deserve mention:
 
 \textbf{Simplified Round and State Representation:} NFSP training is confined to single 13-card rounds rather than the full multi-round sequence of varying hand sizes typical in competitive Judgement. Additionally, the MLP network topology cannot natively exploit sequence-dependent features or temporal correlations in players' cards.
 
-\textbf{Static Opponent Modeling and Determinization:} The PANES agent models opponents using aggregate equilibrium average policies ($\pi_{\text{avg}}$) rather than dynamically updating beliefs based on in-context play. Furthermore, the MRV determinization does not maintain a probabilistic posterior over hidden opponent cards, reducing MCTS simulation accuracy in high-uncertainty early rounds.
+\textbf{Static Opponent Modeling and Determinization:} The PANES agent models opponents using static average policies ($\pi_{\text{avg}}$) learned during self-play rather than dynamically updating beliefs based on in-context play. Furthermore, the MRV determinization does not maintain a probabilistic posterior over hidden opponent cards, reducing MCTS simulation accuracy in high-uncertainty early rounds.
+
+\textbf{Absence of Exploitability Guarantees:} Because four-player Judgement with dense reward shaping is a general-sum game with a vast imperfect-information state space, computing exact exploitability (e.g., NashConv) is intractable. Accordingly, our empirical metrics (bid accuracy, average payoff, and cross-seat symmetry) reflect empirical training stability and relative performance gains rather than verified convergence to a Nash equilibrium.
 
 %% ============================================================
 %% VIII. FUTURE WORK
@@ -556,7 +558,7 @@ This work opens several directions for future research:
 
 This paper introduced PANES, a reinforcement learning framework for the trick-taking game Judgement. By integrating Neural Fictitious Self-Play (NFSP) with Information Set MCTS, PANES addresses the challenges of high non-stationarity, long credit assignment horizons, and vast information asymmetry. Our custom environment models the full complexity of Judgement under realistic rules and Hook constraints.
 
-In self-play, agents successfully transition from simple trick accumulation to exact contract matching, though defensive ducking remains a key challenge. In arena tournaments, wrapping the trained networks in our asymmetric MCTS search shell yields a $22.7\%$ bid accuracy compared to $13.5\%$ for pure NFSP—representing a $68\%$ relative improvement ($p < 0.0001$). This advantage is consistent across all seats, demonstrating that combining offline equilibrium learning with online tree search is an effective approach for imperfect information card games.
+In self-play, agents successfully transition from simple trick accumulation to exact contract matching, though defensive ducking remains a key challenge. In arena tournaments, wrapping the trained networks in our asymmetric MCTS search shell yields a $22.7\%$ bid accuracy compared to $13.5\%$ for pure NFSP—representing a $68\%$ relative improvement ($p < 0.0001$). This advantage is consistent across all seats, demonstrating that combining offline equilibrium-motivated self-play with online tree search is an effective approach for imperfect information card games.
 
 %% ============================================================
 %% REFERENCES
